@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ขอบคุณ! รหัสปลดล็อกของคุณ</title>
+<style>
+@font-face{font-family:Kanit;font-weight:800;src:url(fonts/kanit-800-thai.woff2) format('woff2');unicode-range:U+0E01-0E5B,U+200C-200D,U+25CC}
+@font-face{font-family:Kanit;font-weight:800;src:url(fonts/kanit-800-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:Kanit;font-weight:400;src:url(fonts/kanit-400-thai.woff2) format('woff2');unicode-range:U+0E01-0E5B,U+200C-200D,U+25CC}
+@font-face{font-family:Kanit;font-weight:400;src:url(fonts/kanit-400-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+body{margin:0;background:#F3EDE0;color:#1E2430;font-family:Kanit,system-ui,sans-serif}
+main{max-width:460px;margin:0 auto;padding:28px 18px;text-align:center}
+h1{font-weight:800;font-size:30px;margin:8px 0}
+.code{font-weight:800;font-size:44px;letter-spacing:4px;background:#fff;border:3px dashed #E8692C;border-radius:16px;padding:14px;margin:18px 0;user-select:all}
+.btn{display:block;border:3px solid #1E2430;border-radius:14px;padding:14px;font:800 21px Kanit,sans-serif;background:#E8692C;color:#fff;text-decoration:none;margin:12px 0}
+p{font-size:17px;line-height:1.5}
+.soft{color:#6B7280;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1>ขอบคุณที่สนับสนุน! 🧡</h1>
+  <p id="what"></p>
+  <div class="code" id="code">…</div>
+  <a class="btn" id="go" href="./">กลับไปทำคลิป (ปลดล็อกให้อัตโนมัติ)</a>
+  <p class="soft">ถ้าเปิดคนละเครื่องหรือคนละเบราว์เซอร์ ให้คัดลอกรหัสด้านบนไปใส่ในช่อง “รหัสปลดล็อก” ใต้คลิป<br>คำตอบเดิมของคุณยังเก็บอยู่ในเครื่องที่ทำคลิป</p>
+</main>
+<script src="js/config.js"></script>
+<script>
+  const q = new URLSearchParams(location.search);
+  const tier = q.get('p') === '99' ? 99 : 39;
+  const code = tier === 99 ? PI_CFG.code99 : PI_CFG.code39;
+  document.getElementById('code').textContent = code;
+  document.getElementById('what').textContent = tier === 99
+    ? 'คุณได้แพ็ก ฿99: ไม่มีลายน้ำ + เพิ่ม 2 ฉาก + เพลงประจำปีที่มีชื่อคุณ'
+    : 'คุณได้แพ็ก ฿39: ไม่มีลายน้ำ + เพิ่ม 2 ฉาก';
+  document.getElementById('go').href = './?code=' + encodeURIComponent(code);
+  try { fetch(`${PI_CFG.counter}/hit/${PI_CFG.ns}/paid${tier}`, { mode: 'cors' }).catch(() => {}); } catch (e) {}
+</script>
+</body>
+</html>
