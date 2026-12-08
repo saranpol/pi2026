@@ -24,11 +24,59 @@
     return o;
   }
 
-  // answers: { name, shame, money, heart, goal }  opts: { paid: 0|39|99, song: id }
-  function compose(BANK, answers, seed, opts = {}) {
+  const GOAL_SHORT = { fit: 'ฟิตหุ่น', save: 'เก็บเงิน', phone: 'เลิกติดมือถือ', date: 'มีแฟน', job: 'หางานใหม่', face: 'ไม่เสียหน้าอีก' };
+
+  // Round 7+: one complete hand-written arc per clip. The shame answer picks the arc family; the other answers pick the best fit.
+  function pickArc(BANK, answers, r) {
+    const fam = BANK.arcs.filter((a) => a.shame === answers.shame);
+    // `needs` = hard conditions (e.g. an arc about your partner's dad needs a partner); dropped only if nothing would remain.
+    const ok = (a) => !a.needs || Object.keys(a.needs).every((q) => a.needs[q].includes(answers[q]));
+    const fit = fam.filter(ok);
+    const pool = fit.length ? fit : (fam.length ? fam : BANK.arcs);
+    const score = (a) => ['money', 'heart', 'goal'].reduce((n, q) => n + ((a.pref && a.pref[q] && a.pref[q].includes(answers[q])) ? 1 : 0), 0);
+    const best = Math.max(...pool.map(score));
+    const top = pool.filter((a) => score(a) === best);
+    return top[Math.floor(r() * top.length)];
+  }
+  function composeArc(BANK, answers, seed, opts) {
     const r = rng(seed || 1);
     const name = cleanName(answers.name);
-    const pick = (arr) => arr[Math.floor(r() * arr.length)];
+    const arc = pickArc(BANK, answers, r);
+    const ctx = { name };
+    const use = arc.scenes.filter((s) => opts.paid >= 39 || !s.paid);
+    let t = T.hook;
+    const scenes = use.map((s0, i) => {
+      const s = deepFill(s0, ctx);
+      const sc = { ...s, q: 'arc', idx: i + 1, t0: t, t1: t + T.scene, finale: i === use.length - 1 };
+      t += T.scene;
+      return sc;
+    });
+    const fin = scenes[scenes.length - 1];
+    const song = opts.paid >= 99 ? (BANK.songs.find((x) => x.id === opts.song) || BANK.songs[0]) : null;
+    return {
+      name, seed, paid: opts.paid || 0, arc: arc.id,
+      hook: { t0: 0, t1: T.hook, title: `ปี 2026 ของ${name}`, line: fill(arc.hook, ctx), scene: fin },
+      scenes,
+      end: {
+        t0: t, t1: t + T.end, title: `ใบสรุปผลปี 2026 ของ${name}`,
+        nick: fill(arc.title, ctx),
+        rows: arc.end.rows.map((x) => ({ label: fill(x.label, ctx), value: fill(x.value, ctx) })),
+        foot: fill(arc.end.foot, ctx),
+        stamp: fill(arc.end.stamp, ctx),
+        song: song ? { ...song, lyric: song.lyric.map((l) => fill(l, ctx)) } : null,
+      },
+      dur: t + T.end,
+    };
+  }
+
+  // answers: { name, shame, money, heart, goal }  opts: { paid: 0|39|99, song: id }
+  function compose(BANK, answers, seed, opts = {}) {
+    if (BANK.arcs && BANK.arcs.length) return composeArc(BANK, answers, seed, opts);
+    const r = rng(seed || 1);
+    const name = cleanName(answers.name);
+    // A scene may carry `alt`: other endings ({res, meter, b, title, ...}) so two clips that share a scene can end differently.
+    const variant = (s) => { if (!s || !s.alt || !s.alt.length) return s; const k = Math.floor(r() * (s.alt.length + 1)); const v = k ? { ...s, ...s.alt[k - 1] } : { ...s }; delete v.alt; return v; };
+    const pick = (arr) => variant(arr[Math.floor(r() * arr.length)]);
     const shame = pick(BANK.scenes[answers.shame]);
     const ctx = { name, prop: shame.prop, redo: shame.redo };
     const picked = [
@@ -39,7 +87,7 @@
     ];
     if (opts.paid >= 39) {
       const pool = BANK.bonus.slice();
-      for (let i = 0; i < 2; i++) picked.push({ q: 'bonus', s: pool.splice(Math.floor(r() * pool.length), 1)[0] });
+      for (let i = 0; i < 2; i++) picked.push({ q: 'bonus', s: variant(pool.splice(Math.floor(r() * pool.length), 1)[0]) });
     }
     const finale = picked[3];
     const body = picked.filter((p) => p !== finale).sort((a, b) => MONTHS.indexOf(a.s.m) - MONTHS.indexOf(b.s.m));
@@ -86,10 +134,10 @@
     const L = [];
     L.push(`[0.0 วิ] เปิดด้วยภาพตอนจบ (ภาพของฉากสุดท้าย) + หัวเรื่อง "${clip.hook.title}" + "จบแบบนี้" + "${clip.hook.line}"`);
     for (const s of clip.scenes) {
-      L.push(`[${s.t0.toFixed(1)} วิ] ${s.finale ? 'ตัวอย่างปี 2027 (ฉากสุดท้าย)' : s.m + ' 2026'}`);
+      L.push(`[${s.t0.toFixed(1)} วิ] ${s.q === 'arc' ? s.m + ' 2026' + (s.finale ? ' (ฉากสุดท้าย)' : '') : (s.finale ? 'ตัวอย่างปี 2027 (ฉากสุดท้าย)' : s.m + ' 2026')}`);
       L.push(`   ${s.l1}`);
       L.push(`   [ตราประทับแดงทับภาพ: ${s.stamp}]`);
-      L.push(`   ✓ ${s.finale ? 'กฎ' : 'วิธีกู้หน้า'}: ${s.fix}`);
+      L.push(`   ✓ วิธีกู้หน้า: ${s.fix}`);
       L.push(`   → ${s.res}   (ตัวเลขวิ่งบนจอ: ${s.meter.label} ${fmt(s.meter.to)}${s.meter.unit || ''})`);
     }
     L.push(`[${clip.end.t0.toFixed(1)} วิ] ${clip.end.title} | ฉายาประจำปี: ${clip.end.nick} | ` + clip.end.rows.map((r) => `${r.label} ${r.value}`).join(' · ') + ` | ตราประทับ "${clip.end.stamp}" | ${clip.end.foot}`);
